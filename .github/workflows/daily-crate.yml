@@ -1,12 +1,14 @@
-name: Daily Crate
+name: Lootbox Drops
 
 on:
   schedule:
-    - cron: "0 12 * * *" # 12:00 UTC = 8 AM Eastern (7 AM in winter)
+    # Every 30 minutes, covering 8 AM to 11:30 PM Eastern in both EST and EDT.
+    # The script decides who is actually due, so extra runs just exit quickly.
+    - cron: "*/30 13-23,0-3 * * *"
   workflow_dispatch:
     inputs:
       test:
-        description: "Test run (no pings, state not saved)"
+        description: "Test run (posts everyone now, no pings, state not saved)"
         type: boolean
         default: true
 
@@ -14,16 +16,16 @@ permissions:
   contents: write
 
 concurrency:
-  group: daily-crate
+  group: lootbox-drops
   cancel-in-progress: false
 
 jobs:
-  crate:
+  drop:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Open the crates
+      - name: Drop any lootboxes that are due
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_FORTUNE_WEBHOOK }}
           TEST_MODE: ${{ inputs.test && '1' || '0' }}
@@ -32,7 +34,7 @@ jobs:
       - name: Save luck and streaks
         if: ${{ always() && !inputs.test }}
         run: |
-          git config user.name "daily-crate[bot]"
+          git config user.name "lootbox[bot]"
           git config user.email "actions@users.noreply.github.com"
           git add fortune/state.json
-          git diff --cached --quiet || (git commit -m "Update crate state" && git push)
+          git diff --cached --quiet || (git commit -m "Update lootbox state" && git push)
