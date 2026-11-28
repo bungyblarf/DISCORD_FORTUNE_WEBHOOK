@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Daily Crate: per-person lootbox fortunes posted through a Discord webhook.
+"""Lootbox drops: per-person fortunes posted at random times via a Discord webhook.
+
+Run this every 30 minutes. Each person gets their own random drop time each day
+inside the drop window. A run posts the lootbox for anyone whose time has passed
+and who hasn't received today's yet. The result is hidden behind a spoiler tag.
 
 Env vars:
   DISCORD_WEBHOOK_URL  webhook to post to
-  TEST_MODE=1          no pings, random rolls, state not saved
+  TEST_MODE=1          post everyone now, no pings, random rolls, state not saved
   DRY_RUN=1            print instead of calling Discord (state not saved)
-  CRATE_TZ             timezone for the "day" (default America/New_York)
+  LOOTBOX_TZ           timezone for the "day" (default America/New_York)
+  DROP_START_HOUR      first hour a lootbox can drop (default 9)
+  DROP_END_HOUR        hour drops stop (default 22)
 """
 import json
 import os
@@ -22,16 +28,18 @@ HERE = Path(__file__).parent
 WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
 TEST = os.environ.get("TEST_MODE") == "1"
 DRY = os.environ.get("DRY_RUN") == "1"
-TZ = ZoneInfo(os.environ.get("CRATE_TZ", "America/New_York"))
+TZ = ZoneInfo(os.environ.get("LOOTBOX_TZ", "America/New_York"))
+DROP_START = int(os.environ.get("DROP_START_HOUR", "9"))
+DROP_END = int(os.environ.get("DROP_END_HOUR", "22"))
 
 TIERS = {
-    "cursed": ("Cursed", "💀", 0x7A1F1F),
-    "common": ("Common", "📦", 0x95A5A6),
-    "rare": ("Rare", "💎", 0x3498DB),
-    "epic": ("Epic", "🔮", 0x9B59B6),
-    "legendary": ("Legendary", "👑", 0xF1C40F),
-    "glitched": ("Glitched", "🌀", 0x2ECC71),
-    "mythic": ("Mythic", "🌈", 0xFF2D95),
+    "cursed": ("Cursed", "💀"),
+    "common": ("Common", "📦"),
+    "rare": ("Rare", "💎"),
+    "epic": ("Epic", "🔮"),
+    "legendary": ("Legendary", "👑"),
+    "glitched": ("Glitched", "🌀"),
+    "mythic": ("Mythic", "🌈"),
 }
 BASE = {"cursed": 7, "common": 48, "rare": 27, "epic": 12, "legendary": 6}
 MYTHIC_CHANCE = 0.01
@@ -54,7 +62,7 @@ def roll_tier(rng, luck, streak):
 
 
 def apply_result(s, tier):
-    """Luck is a pity meter. Streak counts crates in a row without a curse."""
+    """Luck is a pity meter. Streak counts lootboxes in a row without a curse."""
     if tier == "cursed":
         s["streak"] = 0
         s["luck"] += 3
@@ -73,6 +81,13 @@ def apply_result(s, tier):
     # glitched: nothing changes
 
 
+def drop_minute(key, today):
+    """Minute of the day (in LOOTBOX_TZ) when this person's lootbox drops."""
+    span = max(1, (DROP_END - DROP_START) * 60)
+    r = random.Random(f"{key}|{today}|drop")
+    return DROP_START * 60 + r.randrange(span)
+
+
 def esc(text):
     for ch in "\\*_~`|>":
         text = text.replace(ch, "\\" + ch)
@@ -83,7 +98,7 @@ def call(method, url, payload):
     data = json.dumps(payload).encode()
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "DailyCrate (github-actions, 1.0)",
+        "User-Agent": "Lootbox (github-actions, 1.0)",
     }
     for _ in range(5):
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
@@ -104,36 +119,19 @@ def call(method, url, payload):
     raise RuntimeError("Rate limited too many times")
 
 
-def embed(desc, color, title=None, footer=None):
-    e = {"description": desc, "color": color}
-    if title:
-        e["title"] = title
-    if footer:
-        e["footer"] = {"text": footer}
-    return e
-
-
-def open_crate(who, allowed, tier, text, footer):
-    label, emoji, color = TIERS[tier]
-    title = f"{emoji} {label} Crate"
-    if TEST:
-        title = "[TEST] " + title
+def post_lootbox(who, allowed, tier, text, footer):
+    label, emoji = TIERS[tier]
+    prefix = "[TEST] " if TEST else ""
+    hidden = f"||{emoji} **{label} Lootbox**\n*{text}*\n{footer}||"
+    content = f"🎁 {prefix}{who}, a lootbox just dropped for you! Tap the black box to open it:\n{hidden}"
     if DRY:
-        print(f"{who}\n  {title}\n  {text}\n  {footer}\n")
+        print(content + "\n")
         return
-    base = WEBHOOK.split("?")[0]
-    sep = "&" if "?" in WEBHOOK else "?"
-    msg = call("POST", f"{WEBHOOK}{sep}wait=true", {
-        "username": "Daily Crate",
-        "content": f"{who}, your daily crate has arrived!",
+    call("POST", WEBHOOK, {
+        "username": "Lootbox",
+        "content": content,
         "allowed_mentions": allowed,
-        "embeds": [embed("📦 *Opening your crate...*", 0x2B2D31)],
     })
-    edit = f"{base}/messages/{msg['id']}"
-    time.sleep(1.5)
-    call("PATCH", edit, {"embeds": [embed("✨ *The crate is glowing...*", color)]})
-    time.sleep(1.5)
-    call("PATCH", edit, {"embeds": [embed(f"*{text}*", color, title, footer)]})
 
 
 def main():
@@ -143,15 +141,25 @@ def main():
     fortunes = json.loads((HERE / "fortunes.json").read_text("utf-8"))
     state_path = HERE / "state.json"
     state = json.loads(state_path.read_text("utf-8")) if state_path.exists() else {}
-    today = datetime.now(TZ).date().isoformat()
-    used = set()
+
+    now = datetime.now(TZ)
+    today = now.date().isoformat()
+    now_min = now.hour * 60 + now.minute
+
+    meta = state.get("#meta", {})
+    if meta.get("date") != today:
+        meta = {"date": today, "used": []}
+    used = set(meta["used"])
+    posted = 0
 
     for m in members:
         key = m["name"].lower()
-        s = state.setdefault(key, {"luck": 0, "streak": 0, "last_date": ""})
-        if not TEST and s["last_date"] == today:
-            print(f"skip {key}: already opened today")
-            continue
+        s = dict(state.get(key) or {"luck": 0, "streak": 0, "last_date": ""})
+        if not TEST:
+            if s["last_date"] == today:
+                continue
+            if now_min < drop_minute(key, today):
+                continue
 
         rng = random.Random() if TEST else random.Random(f"{key}|{today}")
         tier = roll_tier(rng, s["luck"], s["streak"])
@@ -176,11 +184,18 @@ def main():
         else:
             who, allowed = f"**{esc(m['name'])}**", {"parse": []}
 
-        open_crate(who, allowed, tier, text, footer)
+        post_lootbox(who, allowed, tier, text, footer)
+        posted += 1
 
         if not (TEST or DRY):
+            state[key] = s
+            meta["used"] = sorted(used)
+            state["#meta"] = meta
             state_path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", "utf-8")
         time.sleep(1)
+
+    if not posted:
+        print("Nothing due right now.")
 
 
 if __name__ == "__main__":
