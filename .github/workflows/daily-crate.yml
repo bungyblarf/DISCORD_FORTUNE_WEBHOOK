@@ -1,0 +1,38 @@
+name: Daily Crate
+
+on:
+  schedule:
+    - cron: "0 12 * * *" # 12:00 UTC = 8 AM Eastern (7 AM in winter)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test run (no pings, state not saved)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-crate
+  cancel-in-progress: false
+
+jobs:
+  crate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open the crates
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_FORTUNE_WEBHOOK }}
+          TEST_MODE: ${{ inputs.test && '1' || '0' }}
+        run: python3 fortune/fortune.py
+
+      - name: Save luck and streaks
+        if: ${{ always() && !inputs.test }}
+        run: |
+          git config user.name "daily-crate[bot]"
+          git config user.email "actions@users.noreply.github.com"
+          git add fortune/state.json
+          git diff --cached --quiet || (git commit -m "Update crate state" && git push)
