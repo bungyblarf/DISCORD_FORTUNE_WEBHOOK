@@ -3,6 +3,7 @@
     "date": "2026-11-28",
     "used": [
       "A once-in-a-year kind of good day. Spend it boldly.",
+      "Someone on your team will say good luck and have fun, and mean it.",
       "The shortest line will be yours.",
       "You'll find the perfect corner to peek from.",
       "Your next Discord notification will be a good one."
@@ -24,6 +25,11 @@
     "streak": 1
   },
   "marcizard.": {
+    "last_date": "2026-11-28",
+    "luck": 2,
+    "streak": 1
+  },
+  "quiet_vic": {
     "last_date": "2026-11-28",
     "luck": 2,
     "streak": 1
