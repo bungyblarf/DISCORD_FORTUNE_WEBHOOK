@@ -7,6 +7,7 @@
       "Someone on your team will say good luck and have fun, and mean it.",
       "The shortest line will be yours.",
       "You'll find the perfect corner to peek from.",
+      "You'll steal an objective at the last possible second.",
       "Your next Discord notification will be a good one."
     ]
   },
@@ -31,6 +32,11 @@
     "streak": 1
   },
   "neotitan77": {
+    "last_date": "2026-11-28",
+    "luck": 1,
+    "streak": 1
+  },
+  "parce_._": {
     "last_date": "2026-11-28",
     "luck": 1,
     "streak": 1
