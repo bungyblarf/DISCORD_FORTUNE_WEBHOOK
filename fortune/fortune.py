@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Lootbox drops: per-person fortunes posted at random times via a Discord webhook.
+"""Lootbox drops: ONE lootbox a day, rotating through everyone before repeating.
 
-Run this every 30 minutes. Each person gets their own random drop time each day
-inside the drop window. A run posts the lootbox for anyone whose time has passed
-and who hasn't received today's yet. The result is hidden behind a spoiler tag.
+Run this every 30 minutes. Each day has one random drop time inside the drop
+window. When that time passes, the next person in the rotation gets a lootbox.
+Nobody gets a second one until everyone has had one; then a new shuffled round
+starts. The fortune is hidden behind a spoiler tag inside a colored embed.
 
 Env vars:
   DISCORD_WEBHOOK_URL  webhook to post to
-  TEST_MODE=1          post everyone now, no pings, random rolls, state not saved
+  TEST_MODE=1          post one sample now (random person, no ping, state not saved)
+  TEST_TIER            with TEST_MODE: force a rarity (cursed, common, rare, ...)
+  HIDE_GLOW=1          keep the embed color neutral so rarity stays a surprise
   DRY_RUN=1            print instead of calling Discord (state not saved)
   LOOTBOX_TZ           timezone for the "day" (default America/New_York)
   DROP_START_HOUR      first hour a lootbox can drop (default 9)
@@ -27,20 +30,23 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).parent
 WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
 TEST = os.environ.get("TEST_MODE") == "1"
+TEST_TIER = os.environ.get("TEST_TIER", "").strip().lower()
+HIDE_GLOW = os.environ.get("HIDE_GLOW") == "1"
 DRY = os.environ.get("DRY_RUN") == "1"
 TZ = ZoneInfo(os.environ.get("LOOTBOX_TZ", "America/New_York"))
 DROP_START = int(os.environ.get("DROP_START_HOUR", "9"))
 DROP_END = int(os.environ.get("DROP_END_HOUR", "22"))
 
 TIERS = {
-    "cursed": ("Cursed", "💀"),
-    "common": ("Common", "📦"),
-    "rare": ("Rare", "💎"),
-    "epic": ("Epic", "🔮"),
-    "legendary": ("Legendary", "👑"),
-    "glitched": ("Glitched", "🌀"),
-    "mythic": ("Mythic", "🌈"),
+    "cursed": ("Cursed", "💀", 0x7A1F1F),
+    "common": ("Common", "📦", 0x95A5A6),
+    "rare": ("Rare", "💎", 0x3498DB),
+    "epic": ("Epic", "🔮", 0x9B59B6),
+    "legendary": ("Legendary", "👑", 0xF1C40F),
+    "glitched": ("Glitched", "🌀", 0x2ECC71),
+    "mythic": ("Mythic", "🌈", 0xFF2D95),
 }
+NEUTRAL = 0x2B2D31
 BASE = {"cursed": 7, "common": 48, "rare": 27, "epic": 12, "legendary": 6}
 MYTHIC_CHANCE = 0.01
 GLITCH_CHANCE = 0.08
@@ -81,11 +87,34 @@ def apply_result(s, tier):
     # glitched: nothing changes
 
 
-def drop_minute(key, today):
-    """Minute of the day (in LOOTBOX_TZ) when this person's lootbox drops."""
+def drop_minute(today):
+    """Minute of the day (in LOOTBOX_TZ) when today's lootbox drops."""
     span = max(1, (DROP_END - DROP_START) * 60)
-    r = random.Random(f"{key}|{today}|drop")
-    return DROP_START * 60 + r.randrange(span)
+    return DROP_START * 60 + random.Random(f"{today}|drop").randrange(span)
+
+
+def pick_next(q, keys):
+    """Take the next person in the rotation. Starts a new shuffled round when
+    everyone has had one. Mutates the queue state q."""
+    live = set(keys)
+    q["remaining"] = [k for k in q["remaining"] if k in live]
+    q["done"] = [k for k in q["done"] if k in live]
+    if q["round"] > 0:  # newcomers join the end of the round in progress
+        for k in keys:
+            if k not in q["remaining"] and k not in q["done"]:
+                q["remaining"].append(k)
+    if not q["remaining"]:  # everyone has had one: new round
+        q["round"] += 1
+        q["done"] = []
+        order = sorted(keys)
+        random.Random(f"round|{q['round']}").shuffle(order)
+        if len(order) > 1 and order[0] == q["last"]:
+            order[0], order[1] = order[1], order[0]
+        q["remaining"] = order
+    key = q["remaining"].pop(0)
+    q["done"].append(key)
+    q["last"] = key
+    return key
 
 
 def esc(text):
@@ -120,18 +149,24 @@ def call(method, url, payload):
 
 
 def post_lootbox(who, allowed, tier, text, footer):
-    label, emoji = TIERS[tier]
+    label, emoji, color = TIERS[tier]
     prefix = "[TEST] " if TEST else ""
-    hidden = f"||{emoji} **{label} Lootbox**\n*{text}*\n{footer}||"
-    content = f"🎁 {prefix}{who}, a lootbox just dropped for you! Tap the black box to open it:\n{hidden}"
-    if DRY:
-        print(content + "\n")
-        return
-    call("POST", WEBHOOK, {
+    hidden = f"||{emoji} **{label} Lootbox**\n\n*{text}*\n\n{footer}||"
+    payload = {
         "username": "Lootbox",
-        "content": content,
+        "content": f"🎁 {who}, your lootbox has dropped!",
         "allowed_mentions": allowed,
-    })
+        "embeds": [{
+            "title": f"🎁 {prefix}A lootbox dropped!",
+            "description": f"It's glowing... tap the black box to open it.\n\n{hidden}",
+            "color": NEUTRAL if HIDE_GLOW else color,
+        }],
+    }
+    if DRY:
+        e = payload["embeds"][0]
+        print(f"{payload['content']}\n{e['title']}  (color {e['color']:#08x})\n{e['description']}\n")
+        return
+    call("POST", WEBHOOK, payload)
 
 
 def main():
@@ -146,56 +181,51 @@ def main():
     today = now.date().isoformat()
     now_min = now.hour * 60 + now.minute
 
-    meta = state.get("#meta", {})
-    if meta.get("date") != today:
-        meta = {"date": today, "used": []}
-    used = set(meta["used"])
-    posted = 0
+    by_key = {m["name"].lower(): m for m in members}
+    keys = list(by_key)
+    if not keys:
+        sys.exit("members.json is empty")
 
-    for m in members:
-        key = m["name"].lower()
-        s = dict(state.get(key) or {"luck": 0, "streak": 0, "last_date": ""})
-        if not TEST:
-            if s["last_date"] == today:
-                continue
-            if now_min < drop_minute(key, today):
-                continue
+    default_q = {"round": 0, "remaining": [], "done": [], "last": "", "last_date": ""}
+    q = {**default_q, **state.get("#queue", {})}
 
-        rng = random.Random() if TEST else random.Random(f"{key}|{today}")
-        tier = roll_tier(rng, s["luck"], s["streak"])
-        pool = fortunes[tier]
-        text = rng.choice(pool)
-        for _ in range(10):
-            if text not in used:
-                break
-            text = rng.choice(pool)
-        used.add(text)
+    if TEST:
+        key = random.choice(keys)
+    else:
+        if q["last_date"] == today:
+            print("Today's lootbox already dropped.")
+            return
+        if now_min < drop_minute(today):
+            print("Not time for today's lootbox yet.")
+            return
+        key = pick_next(q, keys)
 
-        old_streak = s["streak"]
-        apply_result(s, tier)
-        s["last_date"] = today
-        footer = f"🍀 Luck {s['luck']}  •  🔥 Streak {s['streak']}"
-        if tier == "cursed" and old_streak > 0:
-            footer += f"  (streak of {old_streak} snapped)"
+    m = by_key[key]
+    s = dict(state.get(key) or {"luck": 0, "streak": 0, "last_date": ""})
+    rng = random.Random() if TEST else random.Random(f"{key}|{today}")
+    tier = TEST_TIER if (TEST and TEST_TIER in TIERS) else roll_tier(rng, s["luck"], s["streak"])
+    text = rng.choice(fortunes[tier])
 
-        uid = str(m.get("id", "")).strip()
-        if uid and not TEST:
-            who, allowed = f"<@{uid}>", {"users": [uid]}
-        else:
-            who, allowed = f"**{esc(m['name'])}**", {"parse": []}
+    old_streak = s["streak"]
+    apply_result(s, tier)
+    s["last_date"] = today
+    footer = f"🍀 Luck {s['luck']}  •  🔥 Streak {s['streak']}"
+    if tier == "cursed" and old_streak > 0:
+        footer += f"  (streak of {old_streak} snapped)"
 
-        post_lootbox(who, allowed, tier, text, footer)
-        posted += 1
+    uid = str(m.get("id", "")).strip()
+    if uid and not TEST:
+        who, allowed = f"<@{uid}>", {"users": [uid]}
+    else:
+        who, allowed = f"**{esc(m['name'])}**", {"parse": []}
 
-        if not (TEST or DRY):
-            state[key] = s
-            meta["used"] = sorted(used)
-            state["#meta"] = meta
-            state_path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", "utf-8")
-        time.sleep(1)
+    post_lootbox(who, allowed, tier, text, footer)
 
-    if not posted:
-        print("Nothing due right now.")
+    if not (TEST or DRY):
+        q["last_date"] = today
+        state[key] = s
+        state["#queue"] = q
+        state_path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", "utf-8")
 
 
 if __name__ == "__main__":
