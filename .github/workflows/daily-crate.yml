@@ -3,14 +3,27 @@ name: Lootbox Drops
 on:
   schedule:
     # Every 30 minutes, covering 8 AM to 11:30 PM Eastern in both EST and EDT.
-    # The script decides who is actually due, so extra runs just exit quickly.
+    # The script decides if today's lootbox is due, so extra runs just exit.
     - cron: "*/30 13-23,0-3 * * *"
   workflow_dispatch:
     inputs:
       test:
-        description: "Test run (posts everyone now, no pings, state not saved)"
+        description: "Test run (posts one sample now, no ping, state not saved)"
         type: boolean
         default: true
+      tier:
+        description: "Test lootbox rarity"
+        type: choice
+        default: random
+        options:
+          - random
+          - cursed
+          - common
+          - rare
+          - epic
+          - legendary
+          - glitched
+          - mythic
 
 permissions:
   contents: write
@@ -25,13 +38,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Drop any lootboxes that are due
+      - name: Drop today's lootbox if it's due
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_FORTUNE_WEBHOOK }}
           TEST_MODE: ${{ inputs.test && '1' || '0' }}
+          TEST_TIER: ${{ inputs.tier }}
+          # "0" = the embed glows in the lootbox's rarity color before opening.
+          # Change to "1" to keep the color neutral so rarity stays a surprise.
+          HIDE_GLOW: "0"
         run: python3 fortune/fortune.py
 
-      - name: Save luck and streaks
+      - name: Save rotation, luck and streaks
         if: ${{ always() && !inputs.test }}
         run: |
           git config user.name "lootbox[bot]"
