@@ -13,6 +13,24 @@
       "Your next Discord notification will be a good one."
     ]
   },
+  "#queue": {
+    "done": [
+      "parce_._"
+    ],
+    "last": "parce_._",
+    "last_date": "2026-11-29",
+    "remaining": [
+      "carnator4727",
+      "quiet_vic",
+      "neotitan77",
+      "bungyblarf",
+      "marcizard.",
+      "crawly6640",
+      ".spookyj.",
+      "tiggityfoshigity"
+    ],
+    "round": 1
+  },
   ".spookyj.": {
     "last_date": "2026-11-28",
     "luck": 2,
@@ -44,7 +62,7 @@
     "streak": 1
   },
   "parce_._": {
-    "last_date": "2026-11-28",
+    "last_date": "2026-11-29",
     "luck": 1,
     "streak": 1
   },
