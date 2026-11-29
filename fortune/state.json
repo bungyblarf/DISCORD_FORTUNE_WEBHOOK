@@ -2,14 +2,21 @@
   "#meta": {
     "date": "2026-11-28",
     "used": [
+      "A hamster is driving a very large ball and nobody can stop it.",
       "A little luck is following you. Don't ask it for ID.",
       "A once-in-a-year kind of good day. Spend it boldly.",
       "Someone on your team will say good luck and have fun, and mean it.",
+      "Someone will use their ult at the right time. Cherish it.",
       "The shortest line will be yours.",
       "You'll find the perfect corner to peek from.",
       "You'll steal an objective at the last possible second.",
       "Your next Discord notification will be a good one."
     ]
+  },
+  ".spookyj.": {
+    "last_date": "2026-11-28",
+    "luck": 2,
+    "streak": 1
   },
   "bungyblarf": {
     "last_date": "2026-11-28",
@@ -45,5 +52,10 @@
     "last_date": "2026-11-28",
     "luck": 2,
     "streak": 1
+  },
+  "tiggityfoshigity": {
+    "last_date": "2026-11-28",
+    "luck": 0,
+    "streak": 0
   }
 }
