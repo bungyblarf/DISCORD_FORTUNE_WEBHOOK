@@ -148,23 +148,22 @@ def call(method, url, payload):
     raise RuntimeError("Rate limited too many times")
 
 
-def post_lootbox(who, allowed, tier, text, footer):
+def post_lootbox(who, allowed, tier, text, stats):
     label, emoji, color = TIERS[tier]
     prefix = "[TEST] " if TEST else ""
-    hidden = f"||{emoji} **{label} Lootbox**\n\n*{text}*\n\n{footer}||"
+    hidden = f"||{emoji} **{label}** • {stats}\n*{text}*||"
     payload = {
         "username": "Lootbox",
-        "content": f"🎁 {who}, your lootbox has dropped!",
+        "content": f"{prefix}{who} Lootbox's here! 🎁",
         "allowed_mentions": allowed,
         "embeds": [{
-            "title": f"🎁 {prefix}A lootbox dropped!",
-            "description": f"It's glowing... tap the black box to open it.\n\n{hidden}",
+            "description": hidden,
             "color": NEUTRAL if HIDE_GLOW else color,
         }],
     }
     if DRY:
         e = payload["embeds"][0]
-        print(f"{payload['content']}\n{e['title']}  (color {e['color']:#08x})\n{e['description']}\n")
+        print(f"{payload['content']}\n(bar color {e['color']:#08x})\n{e['description']}\n")
         return
     call("POST", WEBHOOK, payload)
 
@@ -206,12 +205,9 @@ def main():
     tier = TEST_TIER if (TEST and TEST_TIER in TIERS) else roll_tier(rng, s["luck"], s["streak"])
     text = rng.choice(fortunes[tier])
 
-    old_streak = s["streak"]
     apply_result(s, tier)
     s["last_date"] = today
-    footer = f"🍀 Luck {s['luck']}  •  🔥 Streak {s['streak']}"
-    if tier == "cursed" and old_streak > 0:
-        footer += f"  (streak of {old_streak} snapped)"
+    stats = f"🍀 Luck {s['luck']} • 🔥 Streak {s['streak']}"
 
     uid = str(m.get("id", "")).strip()
     if uid and not TEST:
@@ -219,7 +215,7 @@ def main():
     else:
         who, allowed = f"**{esc(m['name'])}**", {"parse": []}
 
-    post_lootbox(who, allowed, tier, text, footer)
+    post_lootbox(who, allowed, tier, text, stats)
 
     if not (TEST or DRY):
         q["last_date"] = today
