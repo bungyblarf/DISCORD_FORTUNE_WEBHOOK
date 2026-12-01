@@ -16,12 +16,12 @@
   "#queue": {
     "done": [
       "parce_._",
-      "carnator4727"
+      "carnator4727",
+      "quiet_vic"
     ],
-    "last": "carnator4727",
-    "last_date": "2026-11-30",
+    "last": "quiet_vic",
+    "last_date": "2026-12-01",
     "remaining": [
-      "quiet_vic",
       "neotitan77",
       "bungyblarf",
       "marcizard.",
@@ -67,9 +67,9 @@
     "streak": 1
   },
   "quiet_vic": {
-    "last_date": "2026-11-28",
-    "luck": 2,
-    "streak": 1
+    "last_date": "2026-12-01",
+    "luck": 4,
+    "streak": 2
   },
   "tiggityfoshigity": {
     "last_date": "2026-11-28",
