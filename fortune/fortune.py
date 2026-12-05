@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Lootbox drops: ONE lootbox a day, rotating through everyone before repeating.
+"""Fortune Cookie drops: ONE fortune cookie a day, rotating through everyone before repeating.
 
 Run this every 30 minutes. Each day has one random drop time inside the drop
-window. When that time passes, the next person in the rotation gets a lootbox.
+window. When that time passes, the next person in the rotation gets a fortune cookie.
 Nobody gets a second one until everyone has had one; then a new shuffled round
 starts. The fortune is hidden behind a spoiler tag inside a colored embed.
 
@@ -12,8 +12,8 @@ Env vars:
   TEST_TIER            with TEST_MODE: force a rarity (cursed, common, rare, ...)
   HIDE_GLOW=1          keep the embed color neutral so rarity stays a surprise
   DRY_RUN=1            print instead of calling Discord (state not saved)
-  LOOTBOX_TZ           timezone for the "day" (default America/New_York)
-  DROP_START_HOUR      first hour a lootbox can drop (default 9)
+  COOKIE_TZ           timezone for the "day" (default America/New_York)
+  DROP_START_HOUR      first hour a fortune cookie can drop (default 9)
   DROP_END_HOUR        hour drops stop (default 22)
 """
 import json
@@ -33,13 +33,13 @@ TEST = os.environ.get("TEST_MODE") == "1"
 TEST_TIER = os.environ.get("TEST_TIER", "").strip().lower()
 HIDE_GLOW = os.environ.get("HIDE_GLOW") == "1"
 DRY = os.environ.get("DRY_RUN") == "1"
-TZ = ZoneInfo(os.environ.get("LOOTBOX_TZ", "America/New_York"))
+TZ = ZoneInfo(os.environ.get("COOKIE_TZ", "America/New_York"))
 DROP_START = int(os.environ.get("DROP_START_HOUR", "9"))
 DROP_END = int(os.environ.get("DROP_END_HOUR", "22"))
 
 TIERS = {
     "cursed": ("Cursed", "💀", 0x7A1F1F),
-    "common": ("Common", "📦", 0x95A5A6),
+    "common": ("Common", "🥠", 0x95A5A6),
     "rare": ("Rare", "💎", 0x3498DB),
     "epic": ("Epic", "🔮", 0x9B59B6),
     "legendary": ("Legendary", "👑", 0xF1C40F),
@@ -68,7 +68,7 @@ def roll_tier(rng, luck, streak):
 
 
 def apply_result(s, tier):
-    """Luck is a pity meter. Streak counts lootboxes in a row without a curse."""
+    """Luck is a pity meter. Streak counts fortune cookies in a row without a curse."""
     if tier == "cursed":
         s["streak"] = 0
         s["luck"] += 3
@@ -88,7 +88,7 @@ def apply_result(s, tier):
 
 
 def drop_minute(today):
-    """Minute of the day (in LOOTBOX_TZ) when today's lootbox drops."""
+    """Minute of the day (in COOKIE_TZ) when today's fortune cookie drops."""
     span = max(1, (DROP_END - DROP_START) * 60)
     return DROP_START * 60 + random.Random(f"{today}|drop").randrange(span)
 
@@ -127,7 +127,7 @@ def call(method, url, payload):
     data = json.dumps(payload).encode()
     headers = {
         "Content-Type": "application/json",
-        "User-Agent": "Lootbox (github-actions, 1.0)",
+        "User-Agent": "FortuneCookie (github-actions, 1.0)",
     }
     for _ in range(5):
         req = urllib.request.Request(url, data=data, method=method, headers=headers)
@@ -148,13 +148,13 @@ def call(method, url, payload):
     raise RuntimeError("Rate limited too many times")
 
 
-def post_lootbox(who, allowed, tier, text, stats):
+def post_cookie(who, allowed, tier, text, stats):
     label, emoji, color = TIERS[tier]
     prefix = "[TEST] " if TEST else ""
     hidden = f"||{emoji} **{label}** • {stats}\n*{text}*||"
     payload = {
-        "username": "Lootbox",
-        "content": f"{prefix}{who} Lootbox's here! 🎁",
+        "username": "Fortune Cookie",
+        "content": f"{prefix}{who} Fortune Cookie's here! 🔮✨",
         "allowed_mentions": allowed,
         "embeds": [{
             "description": hidden,
@@ -192,10 +192,10 @@ def main():
         key = random.choice(keys)
     else:
         if q["last_date"] == today:
-            print("Today's lootbox already dropped.")
+            print("Today's fortune cookie already dropped.")
             return
         if now_min < drop_minute(today):
-            print("Not time for today's lootbox yet.")
+            print("Not time for today's fortune cookie yet.")
             return
         key = pick_next(q, keys)
 
@@ -215,7 +215,7 @@ def main():
     else:
         who, allowed = f"**{esc(m['name'])}**", {"parse": []}
 
-    post_lootbox(who, allowed, tier, text, stats)
+    post_cookie(who, allowed, tier, text, stats)
 
     if not (TEST or DRY):
         q["last_date"] = today
