@@ -1,9 +1,9 @@
-name: Lootbox Drops
+name: Fortune Cookie Drops
 
 on:
   schedule:
     # Every 30 minutes, covering 8 AM to 11:30 PM Eastern in both EST and EDT.
-    # The script decides if today's lootbox is due, so extra runs just exit.
+    # The script decides if today's fortune cookie is due, so extra runs just exit.
     - cron: "*/30 13-23,0-3 * * *"
   workflow_dispatch:
     inputs:
@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       tier:
-        description: "Test lootbox rarity"
+        description: "Test fortune cookie rarity"
         type: choice
         default: random
         options:
@@ -29,7 +29,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lootbox-drops
+  group: fortune-cookie-drops
   cancel-in-progress: false
 
 jobs:
@@ -38,12 +38,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Drop today's lootbox if it's due
+      - name: Drop today's fortune cookie if it's due
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_FORTUNE_WEBHOOK }}
           TEST_MODE: ${{ inputs.test && '1' || '0' }}
           TEST_TIER: ${{ inputs.tier }}
-          # "0" = the embed glows in the lootbox's rarity color before opening.
+          # "0" = the embed glows in the cookie's rarity color before opening.
           # Change to "1" to keep the color neutral so rarity stays a surprise.
           HIDE_GLOW: "0"
         run: python3 fortune/fortune.py
@@ -51,7 +51,7 @@ jobs:
       - name: Save rotation, luck and streaks
         if: ${{ always() && !inputs.test }}
         run: |
-          git config user.name "lootbox[bot]"
+          git config user.name "fortune-cookie[bot]"
           git config user.email "actions@users.noreply.github.com"
           git add fortune/state.json
-          git diff --cached --quiet || (git commit -m "Update lootbox state" && git push)
+          git diff --cached --quiet || (git commit -m "Update fortune cookie state" && git push)
