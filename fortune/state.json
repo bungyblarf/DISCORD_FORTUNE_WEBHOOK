@@ -22,13 +22,12 @@
       "bungyblarf",
       "marcizard.",
       "crawly6640",
-      ".spookyj."
-    ],
-    "last": ".spookyj.",
-    "last_date": "2026-12-06",
-    "remaining": [
+      ".spookyj.",
       "tiggityfoshigity"
     ],
+    "last": "tiggityfoshigity",
+    "last_date": "2026-12-07",
+    "remaining": [],
     "round": 1
   },
   ".spookyj.": {
@@ -72,8 +71,8 @@
     "streak": 2
   },
   "tiggityfoshigity": {
-    "last_date": "2026-11-28",
-    "luck": 0,
-    "streak": 0
+    "last_date": "2026-12-07",
+    "luck": 1,
+    "streak": 1
   }
 }
