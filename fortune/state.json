@@ -16,12 +16,12 @@
   "#queue": {
     "done": [
       "quiet_vic",
-      "neotitan77"
+      "neotitan77",
+      "tiggityfoshigity"
     ],
-    "last": "neotitan77",
-    "last_date": "2026-12-09",
+    "last": "tiggityfoshigity",
+    "last_date": "2026-12-10",
     "remaining": [
-      "tiggityfoshigity",
       "parce_._",
       ".spookyj.",
       "crawly6640",
@@ -72,8 +72,8 @@
     "streak": 3
   },
   "tiggityfoshigity": {
-    "last_date": "2026-12-07",
-    "luck": 1,
-    "streak": 1
+    "last_date": "2026-12-10",
+    "luck": 3,
+    "streak": 2
   }
 }
