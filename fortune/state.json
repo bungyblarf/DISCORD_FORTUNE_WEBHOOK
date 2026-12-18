@@ -15,20 +15,21 @@
   },
   "#queue": {
     "done": [
-      "quiet_vic",
-      "neotitan77",
-      "tiggityfoshigity",
-      "parce_._",
-      ".spookyj.",
-      "crawly6640",
-      "carnator4727",
-      "marcizard.",
-      "bungyblarf"
+      "neotitan77"
     ],
-    "last": "bungyblarf",
-    "last_date": "2026-12-16",
-    "remaining": [],
-    "round": 2
+    "last": "neotitan77",
+    "last_date": "2026-12-17",
+    "remaining": [
+      "tiggityfoshigity",
+      "carnator4727",
+      "quiet_vic",
+      "bungyblarf",
+      ".spookyj.",
+      "parce_._",
+      "marcizard.",
+      "crawly6640"
+    ],
+    "round": 3
   },
   ".spookyj.": {
     "last_date": "2026-12-12",
@@ -56,9 +57,9 @@
     "streak": 3
   },
   "neotitan77": {
-    "last_date": "2026-12-09",
-    "luck": 4,
-    "streak": 3
+    "last_date": "2026-12-17",
+    "luck": 0,
+    "streak": 4
   },
   "parce_._": {
     "last_date": "2026-12-11",
