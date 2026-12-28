@@ -15,12 +15,12 @@
   },
   "#queue": {
     "done": [
-      "bungyblarf"
+      "bungyblarf",
+      "carnator4727"
     ],
-    "last": "bungyblarf",
-    "last_date": "2026-12-26",
+    "last": "carnator4727",
+    "last_date": "2026-12-28",
     "remaining": [
-      "carnator4727",
       "neotitan77",
       "crawly6640",
       "parce_._",
@@ -42,9 +42,9 @@
     "streak": 2
   },
   "carnator4727": {
-    "last_date": "2026-12-19",
-    "luck": 5,
-    "streak": 4
+    "last_date": "2026-12-28",
+    "luck": 8,
+    "streak": 0
   },
   "crawly6640": {
     "last_date": "2026-12-25",
